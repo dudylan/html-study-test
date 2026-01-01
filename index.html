@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOL 内战分组神器 - Pro版</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --primary: #c9aa71; /* LOL 金色 */
+            --blue-team: #0ac8b9;
+            --red-team: #e84057;
+            --border-radius: 8px;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 1000px;
+            max-width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        /* 通用卡片样式 */
+        .card {
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border: 1px solid #333;
+        }
+
+        h2, h3 { margin-top: 0; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; }
+        h3 { font-size: 1.1rem; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 15px; }
+
+        /* 左侧：人员管理 */
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #444;
+            background: #2a2a2a;
+            color: white;
+            outline: none;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        .btn-add { background-color: var(--primary); color: #000; }
+        .btn-add:hover { background-color: #b3955e; }
+
+        .player-pool {
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid #333;
+            border-radius: 4px;
+            background: #181818;
+        }
+
+        .player-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-bottom: 1px solid #2a2a2a;
+        }
+        .player-item:hover { background-color: #252525; }
+
+        .player-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .checkbox { width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary); }
+        .btn-del { background: transparent; color: #666; padding: 4px; font-size: 18px; }
+        .btn-del:hover { color: #ff4d4d; }
+
+        .pool-stats { margin-top: 10px; font-size: 0.9em; color: #888; display: flex; justify-content: space-between; }
+        
+        /* 中间操作栏 */
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .btn-random { flex: 1; background-color: #007bff; color: white; padding: 12px; font-size: 16px; }
+        .btn-random:hover { background-color: #0056b3; }
+        .btn-copy { background-color: #28a745; color: white; }
+        .btn-copy:hover { background-color: #1e7e34; }
+        .btn-clear { background-color: #dc3545; color: white; }
+
+        /* 右侧：结果展示 */
+        .result-board {
+            display: flex;
+            gap: 15px;
+        }
+        .team-col {
+            flex: 1;
+            background: #181818;
+            border-radius: 6px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .team-header {
+            padding: 15px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #fff;
+        }
+        .blue-header { background: linear-gradient(90deg, #09948a, #0ac8b9); }
+        .red-header { background: linear-gradient(90deg, #c0283e, #e84057); }
+        
+        .team-list { list-style: none; padding: 10px; margin: 0; flex: 1; }
+        .team-member {
+            padding: 10px;
+            margin-bottom: 5px;
+            background: #252525;
+            border-left: 4px solid transparent;
+            display: flex;
+            align-items: center;
+        }
+        .blue-list .team-member { border-left-color: var(--blue-team); }
+        .red-list .team-member { border-left-color: var(--red-team); }
+
+        /* 提示 */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(40, 167, 69, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .toast.show { opacity: 1; }
+        
+        .empty-tip { text-align: center; color: #555; padding: 20px; font-style: italic; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 左侧：人员库 -->
+    <div class="card">
+        <h3>👥 玩家大名单 (Player Pool)</h3>
+        <div class="input-group">
+            <input type="text" id="newPlayerInput" placeholder="输入 ID 并回车 (支持粘贴多行)" onkeypress="handleKeyPress(event)">
+            <button class="btn-add" onclick="addPlayer()">添加</button>
+        </div>
+        
+        <div class="player-pool" id="playerPoolList">
+            <!-- 动态生成 -->
+        </div>
+        
+        <div class="pool-stats">
+            <span id="selectCount">已选: 0 人</span>
+            <button onclick="clearSelection()" style="background:none; border:none; color:#888; text-decoration:underline; font-size:12px; cursor:pointer;">清空选择</button>
+        </div>
+    </div>
+
+    <!-- 右侧：分组结果 -->
+    <div class="card">
+        <h3>⚔️ 对战列表</h3>
+        
+        <div class="actions">
+            <button class="btn-random" onclick="randomize()">🎲 开始分组</button>
+            <button class="btn-copy" onclick="copyResult()">📋 复制结果</button>
+            <!-- 隐藏功能：重置所有数据 -->
+            <!-- <button class="btn-clear" onclick="resetAll()">重置</button> -->
+        </div>
+
+        <div class="result-board">
+            <!-- 蓝方 -->
+            <div class="team-col">
+                <div class="team-header blue-header">🔵 蓝方</div>
+                <ul class="team-list blue-list" id="blueList">
+                    <div class="empty-tip">等待分组...</div>
+                </ul>
+            </div>
+            
+            <!-- 红方 -->
+            <div class="team-col">
+                <div class="team-header red-header">🔴 红方</div>
+                <ul class="team-list red-list" id="redList">
+                    <div class="empty-tip">等待分组...</div>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast">复制成功！</div>
+
+<script>
+    // === 数据管理 ===
+    const STORAGE_KEY = 'lol_custom_players_v2';
+    
+    // 初始化数据结构
+    let players = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+    // 页面加载完成后渲染
+    window.onload = function() {
+        renderPool();
+        updateStats();
+    };
+
+    function saveToLocal() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(players));
+        renderPool();
+        updateStats();
+    }
+
+    // === 玩家管理逻辑 ===
+    function addPlayer() {
+        const input = document.getElementById('newPlayerInput');
+        const rawText = input.value.trim();
+        
+        if (!rawText) return;
+
+        // 支持一次粘贴多行名字
+        const names = rawText.split(/\n|,|，/).map(n => n.trim()).filter(n => n);
+        
+        let addedCount = 0;
+        names.forEach(name => {
+            // 查重
+            if (!players.find(p => p.name === name)) {
+                players.push({ name: name, selected: true }); // 默认勾选
+                addedCount++;
+            }
+        });
+
+        if (addedCount > 0) {
+            saveToLocal();
+            input.value = ''; // 清空输入框
+        } else {
+            alert("名字已存在或无效");
+        }
+    }
+
+    function handleKeyPress(e) {
+        if (e.key === 'Enter') addPlayer();
+    }
+
+    function deletePlayer(index) {
+        if(confirm(`确定要删除 ${players[index].name} 吗？`)) {
+            players.splice(index, 1);
+            saveToLocal();
+        }
+    }
+
+    function toggleSelect(index) {
+        players[index].selected = !players[index].selected;
+        saveToLocal(); // 保存勾选状态，方便下次打开
+    }
+
+    function clearSelection() {
+        players.forEach(p => p.selected = false);
+        saveToLocal();
+    }
+
+    // === 渲染逻辑 ===
+    function renderPool() {
+        const list = document.getElementById('playerPoolList');
+        list.innerHTML = '';
+
+        players.forEach((p, index) => {
+            const div = document.createElement('div');
+            div.className = 'player-item';
+            
+            // 选中状态样式优化
+            if (p.selected) div.style.backgroundColor = '#2d2d2d';
+
+            div.innerHTML = `
+                <label class="player-label">
+                    <input type="checkbox" class="checkbox" ${p.selected ? 'checked' : ''} onchange="toggleSelect(${index})">
+                    <span style="${p.selected ? 'color: white; font-weight:bold;' : 'color: #888;'}">${p.name}</span>
+                </label>
+                <button class="btn-del" onclick="deletePlayer(${index})" title="删除">×</button>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    function updateStats() {
+        const count = players.filter(p => p.selected).length;
+        const el = document.getElementById('selectCount');
+        el.textContent = `已选: ${count} 人`;
+        el.style.color = count === 10 ? '#28a745' : (count > 10 ? '#e84057' : '#888');
+    }
+
+    // === 分组核心算法 ===
+    function randomize() {
+        // 1. 获取所有勾选的玩家
+        const activePlayers = players.filter(p => p.selected).map(p => p.name);
+
+        if (activePlayers.length < 2) {
+            alert("请至少勾选 2 名玩家！");
+            return;
+        }
+
+        // 2. Fisher-Yates 洗牌
+        let shuffled = [...activePlayers];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+
+        // 3. 切割
+        const mid = Math.ceil(shuffled.length / 2);
+        const blue = shuffled.slice(0, mid);
+        const red = shuffled.slice(mid);
+
+        // 4. 渲染结果
+        renderTeam('blueList', blue);
+        renderTeam('redList', red);
+    }
+
+    function renderTeam(elementId, memberList) {
+        const ul = document.getElementById(elementId);
+        ul.innerHTML = '';
+        memberList.forEach(name => {
+            const li = document.createElement('li');
+            li.className = 'team-member';
+            li.textContent = name;
+            ul.appendChild(li);
+        });
+    }
+
+    // === 剪贴板功能 ===
+    function copyResult() {
+        const blueNodes = document.querySelectorAll('#blueList li');
+        const redNodes = document.querySelectorAll('#redList li');
+
+        if (blueNodes.length === 0) return alert("请先生成分组！");
+
+        const blueNames = Array.from(blueNodes).map(li => li.textContent);
+        const redNames = Array.from(redNodes).map(li => li.textContent);
+
+        // 微信专用排版
+        const text = `🏆 LOL 内战分组结果 🏆\n\n🔵 蓝方 [Blue]\n${blueNames.join('\n')}\n\n🔴 红方 [Red]\n${redNames.join('\n')}\n\n📅 ${new Date().toLocaleTimeString()}`;
+
+        navigator.clipboard.writeText(text).then(() => {
+            showToast();
+        }).catch(err => {
+            alert('复制失败，请手动截图');
+        });
+    }
+
+    function showToast() {
+        const toast = document.getElementById('toast');
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    function resetAll() {
+        if(confirm("确定要清空所有数据吗？不可恢复。")) {
+            localStorage.removeItem(STORAGE_KEY);
+            players = [];
+            renderPool();
+            updateStats();
+            document.getElementById('blueList').innerHTML = '<div class="empty-tip">等待分组...</div>';
+            document.getElementById('redList').innerHTML = '<div class="empty-tip">等待分组...</div>';
+        }
+    }
+</script>
+
+</body>
+</html>
